@@ -117,6 +117,117 @@
 
   .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 10px 16px; border-radius: 4px; font-size: 12px; opacity: 0; transform: translateY(8px); transition: all 0.2s; z-index: 999; }
   .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── Feedback Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    width: 400px;
+    max-width: 90vw;
+  }
+
+  .modal-title {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .modal-subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .quick-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .qr-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .qr-btn:hover, .qr-btn.selected {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(248,113,113,0.08);
+  }
+
+  .modal-textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 10px;
+    resize: none;
+    height: 72px;
+    margin-bottom: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .modal-textarea:focus { border-color: var(--accent); }
+  .modal-textarea::placeholder { color: var(--muted); }
+
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  .modal-btn {
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .modal-btn-cancel { background: transparent; color: var(--muted); }
+  .modal-btn-cancel:hover { color: var(--text); }
+  .modal-btn-confirm {
+    background: rgba(248,113,113,0.1);
+    border-color: rgba(248,113,113,0.3);
+    color: var(--red);
+  }
+  .modal-btn-confirm:hover { background: rgba(248,113,113,0.2); }
+
+  .apply-note-link {
+    font-size: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    text-decoration: underline;
+    margin-top: 6px;
+    display: inline-block;
+  }
+  .apply-note-link:hover { color: var(--accent); }
+
+  .apply-note-box {
+    display: none;
+    margin-top: 8px;
+  }
+  .apply-note-box.show { display: block; }
 </style>
 </head>
 <body>
@@ -149,6 +260,30 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- Skip feedback modal -->
+<div class="modal-overlay" id="skip-modal">
+  <div class="modal">
+    <div class="modal-title">Why are you skipping?</div>
+    <div class="modal-subtitle" id="skip-modal-job"></div>
+    <div class="quick-reasons">
+      <button class="qr-btn" onclick="toggleReason(this)">too large a company</button>
+      <button class="qr-btn" onclick="toggleReason(this)">too early / pre-revenue</button>
+      <button class="qr-btn" onclick="toggleReason(this)">no AI signal in JD</button>
+      <button class="qr-btn" onclick="toggleReason(this)">wrong function</button>
+      <button class="qr-btn" onclick="toggleReason(this)">too junior</button>
+      <button class="qr-btn" onclick="toggleReason(this)">too senior</button>
+      <button class="qr-btn" onclick="toggleReason(this)">wrong location</button>
+      <button class="qr-btn" onclick="toggleReason(this)">bad culture vibe</button>
+      <button class="qr-btn" onclick="toggleReason(this)">already applied</button>
+    </div>
+    <textarea class="modal-textarea" id="skip-reason-text" placeholder="anything else? (optional)"></textarea>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" onclick="closeSkipModal()">cancel</button>
+      <button class="modal-btn modal-btn-confirm" onclick="confirmSkip()">skip & save feedback</button>
+    </div>
+  </div>
+</div>
 
 <script>
 let SB_URL = '', SB_KEY = '';
@@ -255,10 +390,17 @@ function renderDetail() {
     ${j.founder_linkedin?`<div class="section"><div class="section-title">Find founder on LinkedIn</div><div class="company-text" style="color:var(--accent)">${esc(j.founder_linkedin)}</div></div>`:''}
     <div class="section"><div class="section-title">Actions</div>
       <div class="actions">
-        <button class="action-btn btn-apply" onclick="setStatus('applied')">✓ mark applied</button>
+        <button class="action-btn btn-apply" onclick="markApplied()">✓ mark applied</button>
         <button class="action-btn btn-open" onclick="openJob()">↗ open job</button>
         <button class="action-btn btn-reviewed" onclick="setStatus('reviewed')">◎ reviewed</button>
-        <button class="action-btn btn-skip" onclick="setStatus('skipped')">✕ skip</button>
+        <button class="action-btn btn-skip" onclick="openSkipModal()">✕ not applying</button>
+      </div>
+      <div style="margin-top:8px">
+        <span class="apply-note-link" onclick="toggleApplyNote()">+ add a note about why you applied</span>
+        <div class="apply-note-box" id="apply-note-box">
+          <textarea class="modal-textarea" id="apply-note-text" placeholder="what made this a yes?"></textarea>
+          <button class="modal-btn modal-btn-confirm" style="font-size:11px" onclick="saveApplyNote()">save note</button>
+        </div>
       </div>
     </div>`;
 }
@@ -271,6 +413,70 @@ async function setStatus(status) {
   if (j) j.status = status;
   renderJobList(); renderDetail(); renderStats();
   showToast(`Marked as ${status}`);
+}
+
+async function saveFeedback(decision, reason) {
+  if (!selectedJob || !reason) return;
+  await sb('feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      job_id: selectedJob.id,
+      job_title: selectedJob.title,
+      company: selectedJob.company,
+      decision,
+      reason,
+    }),
+    headers: { 'Prefer': 'return=minimal' }
+  });
+}
+
+// ── Skip flow ──
+function openSkipModal() {
+  if (!selectedJob) return;
+  document.getElementById('skip-modal-job').textContent = `${selectedJob.title} @ ${selectedJob.company}`;
+  document.getElementById('skip-reason-text').value = '';
+  document.querySelectorAll('.qr-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('skip-modal').classList.add('show');
+}
+
+function closeSkipModal() {
+  document.getElementById('skip-modal').classList.remove('show');
+}
+
+function toggleReason(btn) {
+  btn.classList.toggle('selected');
+}
+
+async function confirmSkip() {
+  const selected = [...document.querySelectorAll('.qr-btn.selected')].map(b => b.textContent);
+  const freeText = document.getElementById('skip-reason-text').value.trim();
+  const reason = [...selected, freeText].filter(Boolean).join('; ');
+
+  closeSkipModal();
+  await setStatus('skipped');
+  if (reason) {
+    await saveFeedback('skipped', reason);
+    showToast('Skipped + feedback saved');
+  }
+}
+
+// ── Apply flow ──
+async function markApplied() {
+  await setStatus('applied');
+}
+
+function toggleApplyNote() {
+  const box = document.getElementById('apply-note-box');
+  if (box) box.classList.toggle('show');
+}
+
+async function saveApplyNote() {
+  const note = document.getElementById('apply-note-text')?.value.trim();
+  if (note) {
+    await saveFeedback('applied', note);
+    document.getElementById('apply-note-box')?.classList.remove('show');
+    showToast('Note saved ✓');
+  }
 }
 
 function openJob() { if (selectedJob?.job_url) window.open(selectedJob.job_url,'_blank'); }
