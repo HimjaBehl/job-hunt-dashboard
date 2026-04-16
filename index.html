@@ -155,15 +155,9 @@ let SB_URL = '', SB_KEY = '';
 let allJobs = [], currentFilter = 'all', selectedJob = null;
 
 async function init() {
-  try {
-    const r = await fetch('/api/config');
-    const c = await r.json();
-    SB_URL = c.supabaseUrl;
-    SB_KEY = c.supabaseKey;
-    loadJobs();
-  } catch(e) {
-    document.getElementById('job-list').innerHTML = `<div class="loading">Config error — check env vars</div>`;
-  }
+  SB_URL = 'https://aulzinzmxdrbuakviqkq.supabase.co';
+  SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bHppbnpteGRyYnVha3ZpcWtxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzk0NDEsImV4cCI6MjA5MTkxNTQ0MX0.ss7offxpVXXU1xtMEKqIXhbJYMU8ZwQJPF2ML6-IRAo';
+  loadJobs();
 }
 
 async function sb(path, opts={}) {
